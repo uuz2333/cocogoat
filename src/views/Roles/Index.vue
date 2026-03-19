@@ -106,6 +106,7 @@ import initialData from './data.json'
 library.add(faPlus)
 
 const STORAGE_KEY = 'cocogoat_roles_data'
+const DATA_FILE_PATH = 'src/views/Roles/data.json'
 
 export default defineComponent({
     name: 'RolesIndex',
@@ -113,6 +114,7 @@ export default defineComponent({
         const roles = ref<Role[]>([])
         const dialogVisible = ref(false)
         const formRef = ref<FormInstance>()
+        const fileHandle = ref<FileSystemFileHandle | null>(null)
         const form = ref<Role>({
             name: '',
             avatar: '',
@@ -140,8 +142,50 @@ export default defineComponent({
             }
         }
 
-        const saveRoles = () => {
+        const saveToLocalStorage = () => {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(roles.value))
+        }
+
+        const saveToDataJson = async () => {
+            const jsonData = JSON.stringify(roles.value, null, 4)
+            if ('showSaveFilePicker' in window) {
+                try {
+                    if (!fileHandle.value) {
+                        fileHandle.value = await (window as Window & { showSaveFilePicker: (options: unknown) => Promise<FileSystemFileHandle> }).showSaveFilePicker({
+                            suggestedName: 'data.json',
+                            types: [
+                                {
+                                    description: 'JSON 文件',
+                                    accept: { 'application/json': ['.json'] },
+                                },
+                            ],
+                        })
+                    }
+                    const writable = await fileHandle.value.createWritable()
+                    await writable.write(jsonData)
+                    await writable.close()
+                    ElMessage.success('数据已保存到 data.json 文件')
+                } catch (err) {
+                    if ((err as Error).name !== 'AbortError') {
+                        downloadJson(jsonData)
+                    }
+                }
+            } else {
+                downloadJson(jsonData)
+            }
+        }
+
+        const downloadJson = (data: string) => {
+            const blob = new Blob([data], { type: 'application/json' })
+            const url = URL.createObjectURL(blob)
+            const a = document.createElement('a')
+            a.href = url
+            a.download = 'data.json'
+            document.body.appendChild(a)
+            a.click()
+            document.body.removeChild(a)
+            URL.revokeObjectURL(url)
+            ElMessage.success('data.json 文件已下载，请将其放到 src/views/Roles/ 目录下')
         }
 
         const resetForm = () => {
@@ -158,7 +202,7 @@ export default defineComponent({
 
         const handleSave = async () => {
             if (!formRef.value) return
-            await formRef.value.validate((valid) => {
+            await formRef.value.validate(async (valid) => {
                 if (valid) {
                     const exists = roles.value.some((r) => r.name === form.value.name)
                     if (exists) {
@@ -166,8 +210,8 @@ export default defineComponent({
                         return
                     }
                     roles.value.push({ ...form.value })
-                    saveRoles()
-                    ElMessage.success('角色添加成功')
+                    saveToLocalStorage()
+                    await saveToDataJson()
                     dialogVisible.value = false
                     resetForm()
                 }
