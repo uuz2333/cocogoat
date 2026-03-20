@@ -189,6 +189,17 @@ const routes: Array<RouteRecordRaw> = [
             },
         ],
     },
+    {
+        path: '/roles',
+        component: () => import('@/views/Layout.vue'),
+        children: [
+            {
+                path: '',
+                name: 'roles.index',
+                component: () => import('@/views/Roles/Index.vue'),
+            },
+        ],
+    },
 ]
 
 const router = createRouter({
